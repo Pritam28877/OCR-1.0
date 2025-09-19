@@ -1,0 +1,65 @@
+{
+  "name": "ocr-quotation-backend",
+  "version": "1.0.0",
+  "description": "Production-ready backend for OCR-based quotation management with MongoDB",
+  "main": "dist/app.js",
+  "scripts": {
+    "dev": "ts-node-dev --respawn --transpile-only src/app.ts",
+    "build": "tsc",
+    "start": "node dist/app.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint . --ext .ts",
+    "lint:fix": "eslint . --ext .ts --fix",
+    "format": "prettier --write \"src/**/*.ts\"",
+    "seed": "ts-node src/seed.ts",
+    "type-check": "tsc --noEmit"
+  },
+  "keywords": [
+    "ocr",
+    "quotation",
+    "mongodb",
+    "typescript",
+    "fastify",
+    "mongoose"
+  ],
+  "author": "OCR Quotation System",
+  "license": "MIT",
+  "dependencies": {
+    "@fastify/cors": "^8.4.0",
+    "@fastify/jwt": "^7.2.0",
+    "@fastify/multipart": "^8.0.0",
+    "@fastify/rate-limit": "^9.0.1",
+    "@google-cloud/vision": "^4.0.2",
+    "bcryptjs": "^2.4.3",
+    "fastify": "^4.24.3",
+    "jsonwebtoken": "^9.0.2",
+    "mongoose": "^8.0.0",
+    "multer": "^1.4.5-lts.1",
+    "pino": "^8.16.1",
+    "pino-pretty": "^10.2.3",
+    "xlsx": "^0.18.5",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "@types/jsonwebtoken": "^9.0.10",
+    "@types/multer": "^1.4.11",
+    "@types/node": "^20.8.9",
+    "@typescript-eslint/eslint-plugin": "^6.9.1",
+    "@typescript-eslint/parser": "^6.9.1",
+    "eslint": "^8.52.0",
+    "eslint-config-prettier": "^9.0.0",
+    "eslint-plugin-prettier": "^5.0.1",
+    "mongodb-memory-server": "^9.1.1",
+    "prettier": "^3.0.3",
+    "supertest": "^6.3.3",
+    "ts-node": "^10.9.1",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.2.2",
+    "vitest": "^0.34.6"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

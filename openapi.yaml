@@ -1,0 +1,1207 @@
+openapi: 3.0.3
+info:
+  title: OCR Quotation Backend API
+  description: |
+    Production-ready REST API for managing OCR-based quotation processing.
+    
+    Features:
+    - JWT Authentication
+    - Product Management with Excel Import/Export
+    - OCR Processing with Google Vision API
+    - Quotation Lifecycle Management
+    - File Upload Support
+    
+    For practical examples, see [API_EXAMPLES.md](./API_EXAMPLES.md)
+  version: 1.0.0
+  contact:
+    name: OCR Quotation Backend
+    email: admin@example.com
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:8080
+    description: Development server
+tags:
+  - name: Authentication
+    description: User authentication and authorization
+  - name: Products
+    description: Product management operations
+  - name: OCR
+    description: OCR processing and file ingestion
+  - name: Quotations
+    description: Quotation lifecycle management
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from /auth/login endpoint
+
+  schemas:
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - code
+            - message
+          properties:
+            code:
+              type: string
+              example: VALIDATION_ERROR
+            message:
+              type: string
+              example: Validation failed
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                  message:
+                    type: string
+
+    User:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 64a1234567890123456789ab
+        email:
+          type: string
+          format: email
+          example: admin@example.com
+        role:
+          type: string
+          enum: [ADMIN]
+          example: ADMIN
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: admin@example.com
+        password:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: password123
+
+    LoginResponse:
+      type: object
+      properties:
+        token:
+          type: string
+          example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        user:
+          $ref: '#/components/schemas/User'
+
+    Customer:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 100
+          example: ABC Suppliers
+        email:
+          type: string
+          format: email
+          example: contact@abcsuppliers.com
+        phone:
+          type: string
+          pattern: ^[\+]?[0-9\s\-\(\)]{10,15}$
+          example: +91 9876543210
+        address:
+          type: string
+          maxLength: 500
+          example: 123 Business Park, Mumbai
+
+    Discount:
+      type: object
+      required:
+        - type
+        - value
+      properties:
+        type:
+          type: string
+          enum: [PERCENT, FLAT]
+        value:
+          type: number
+          minimum: 0
+
+    LineItem:
+      type: object
+      required:
+        - name
+        - qty
+        - unitPrice
+        - subTotal
+        - taxAmount
+        - total
+        - source
+      properties:
+        productId:
+          type: string
+          example: 64a1234567890123456789ab
+        sku:
+          type: string
+          example: LAP001
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          example: Dell Inspiron 15
+        qty:
+          type: number
+          minimum: 0
+          example: 2
+        unit:
+          type: string
+          maxLength: 20
+          default: unit
+          example: pcs
+        unitPrice:
+          type: number
+          minimum: 0
+          example: 45000
+        gstPercent:
+          type: number
+          minimum: 0
+          maximum: 100
+          default: 0
+          example: 18
+        discounts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Discount'
+        subTotal:
+          type: number
+          example: 90000
+        taxAmount:
+          type: number
+          example: 16200
+        total:
+          type: number
+          example: 106200
+        source:
+          type: string
+          enum: [OCR, MANUAL, MATCHED]
+          example: MATCHED
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+          example: 0.95
+
+    Totals:
+      type: object
+      required:
+        - itemsSubTotal
+        - totalTax
+        - grandTotal
+      properties:
+        itemsSubTotal:
+          type: number
+          example: 90000
+        totalTax:
+          type: number
+          example: 16200
+        grandTotal:
+          type: number
+          example: 106200
+
+    OcrMeta:
+      type: object
+      required:
+        - filePath
+        - provider
+      properties:
+        filePath:
+          type: string
+          example: uploads/2024/01/15/file_123.jpg
+        rawTextPreview:
+          type: string
+          maxLength: 1000
+          example: Dell Inspiron 15 x2 @ ₹45,000 each...
+        provider:
+          type: string
+          example: google_vision
+        durationMs:
+          type: number
+          example: 2500
+
+    Product:
+      type: object
+      required:
+        - name
+        - basePrice
+      properties:
+        _id:
+          type: string
+          example: 64a1234567890123456789ab
+        sku:
+          type: string
+          pattern: ^[A-Z0-9\-_]{2,20}$
+          example: LAP001
+        name:
+          type: string
+          minLength: 2
+          maxLength: 200
+          example: Dell Inspiron 15
+        description:
+          type: string
+          maxLength: 1000
+          example: 15-inch laptop with Intel i5 processor
+        unit:
+          type: string
+          maxLength: 20
+          default: unit
+          example: pcs
+        basePrice:
+          type: number
+          minimum: 0
+          example: 45000
+        gstPercent:
+          type: number
+          minimum: 0
+          maximum: 100
+          default: 0
+          example: 18
+        isActive:
+          type: boolean
+          default: true
+          example: true
+        priceWithGst:
+          type: number
+          readOnly: true
+          example: 53100
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    Quotation:
+      type: object
+      required:
+        - status
+        - lineItems
+        - totals
+        - currency
+        - createdBy
+      properties:
+        _id:
+          type: string
+          example: 64a1234567890123456789ab
+        status:
+          type: string
+          enum: [DRAFT, FINAL]
+          example: DRAFT
+        customer:
+          $ref: '#/components/schemas/Customer'
+        lineItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/LineItem'
+        totals:
+          $ref: '#/components/schemas/Totals'
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          default: INR
+          example: INR
+        notes:
+          type: string
+          maxLength: 2000
+          example: OCR processed quotation
+        ocrMeta:
+          $ref: '#/components/schemas/OcrMeta'
+        createdBy:
+          type: string
+          enum: [ADMIN]
+          example: ADMIN
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          minimum: 1
+          example: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          example: 10
+        total:
+          type: integer
+          example: 25
+        pages:
+          type: integer
+          example: 3
+        hasNext:
+          type: boolean
+          example: true
+        hasPrev:
+          type: boolean
+          example: false
+
+paths:
+  /:
+    get:
+      summary: API Information
+      description: Get basic API information and available endpoints
+      responses:
+        '200':
+          description: API information
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+                    example: OCR Quotation Backend
+                  version:
+                    type: string
+                    example: 1.0.0
+                  description:
+                    type: string
+                  endpoints:
+                    type: array
+                    items:
+                      type: string
+                  docs:
+                    type: string
+                    example: /documentation
+
+  /health:
+    get:
+      summary: Health Check
+      description: Check API health status
+      responses:
+        '200':
+          description: API is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: healthy
+                  timestamp:
+                    type: string
+                    format: date-time
+                  uptime:
+                    type: number
+                  database:
+                    type: string
+                    example: connected
+
+  # Authentication Endpoints
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: User Login
+      description: Authenticate admin user and obtain JWT token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: User Logout
+      description: Logout user (optional - JWT tokens are stateless)
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Logged out successfully
+
+  /auth/me:
+    get:
+      tags:
+        - Authentication
+      summary: Get Current User
+      description: Get current authenticated user profile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: User profile retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # Product Endpoints
+  /products:
+    get:
+      tags:
+        - Products
+      summary: List Products
+      description: List products with search, filtering, and pagination
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: search
+          in: query
+          description: Search in product name
+          schema:
+            type: string
+        - name: page
+          in: query
+          description: Page number
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          description: Items per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - name: active
+          in: query
+          description: Filter by active status
+          schema:
+            type: boolean
+        - name: sortBy
+          in: query
+          description: Sort field
+          schema:
+            type: string
+            enum: [name, basePrice, gstPercent, createdAt, updatedAt]
+            default: name
+        - name: sortOrder
+          in: query
+          description: Sort direction
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: asc
+      responses:
+        '200':
+          description: Products retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  products:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Product'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+
+    post:
+      tags:
+        - Products
+      summary: Create Product
+      description: Create a new product
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Product'
+      responses:
+        '201':
+          description: Product created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /products/{id}:
+    get:
+      tags:
+        - Products
+      summary: Get Product
+      description: Get single product by ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Product retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    patch:
+      tags:
+        - Products
+      summary: Update Product
+      description: Update existing product
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Product'
+      responses:
+        '200':
+          description: Product updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+
+    delete:
+      tags:
+        - Products
+      summary: Delete Product
+      description: Delete product (soft delete - sets isActive to false)
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Product ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Product deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Product deleted successfully
+
+  /products/import/excel:
+    post:
+      tags:
+        - Products
+      summary: Import Products from Excel
+      description: Bulk import products from Excel file
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Excel file (.xlsx, .xls)
+      responses:
+        '200':
+          description: Products imported successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  summary:
+                    type: object
+                    properties:
+                      total:
+                        type: integer
+                      created:
+                        type: integer
+                      updated:
+                        type: integer
+                      skipped:
+                        type: integer
+                  details:
+                    type: array
+                    items:
+                      type: object
+                  errors:
+                    type: array
+                    items:
+                      type: object
+
+  /products/export/excel:
+    get:
+      tags:
+        - Products
+      summary: Export Products to Excel
+      description: Export all active products to Excel file
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: active
+          in: query
+          description: Include only active products
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: Excel file download
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
+
+  # OCR Endpoints
+  /ocr/ingest:
+    post:
+      tags:
+        - OCR
+      summary: Process File for OCR
+      description: Process image or PDF file for OCR and create draft quotation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Image or PDF file (max 10MB)
+                customer:
+                  type: string
+                  description: JSON string with customer information
+                notes:
+                  type: string
+                  description: Additional notes for the quotation
+              required:
+                - file
+      responses:
+        '200':
+          description: OCR processing completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quotation:
+                    $ref: '#/components/schemas/Quotation'
+                  summary:
+                    type: object
+                    properties:
+                      totalItemsFound:
+                        type: integer
+                      itemsMatched:
+                        type: integer
+                      averageConfidence:
+                        type: number
+                      processingTimeMs:
+                        type: integer
+        '413':
+          description: File too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported file type
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /ocr/status:
+    get:
+      tags:
+        - OCR
+      summary: Get OCR Provider Status
+      description: Get OCR provider status and configuration
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: OCR provider status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name:
+                    type: string
+                    example: google_vision
+                  available:
+                    type: boolean
+                    example: true
+                  configuration:
+                    type: object
+                  stats:
+                    type: object
+
+  /ocr/reprocess/{quotationId}:
+    post:
+      tags:
+        - OCR
+      summary: Reprocess Quotation OCR
+      description: Reprocess an existing quotation's OCR data
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: quotationId
+          in: path
+          required: true
+          description: Quotation ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OCR reprocessing completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quotation:
+                    $ref: '#/components/schemas/Quotation'
+                  summary:
+                    type: object
+
+  # Quotation Endpoints
+  /quotations:
+    get:
+      tags:
+        - Quotations
+      summary: List Quotations
+      description: List quotations with filtering and pagination
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          description: Filter by status
+          schema:
+            type: string
+            enum: [DRAFT, FINAL]
+        - name: page
+          in: query
+          description: Page number
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          description: Items per page
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - name: sortBy
+          in: query
+          description: Sort field
+          schema:
+            type: string
+            enum: [createdAt, updatedAt, grandTotal]
+            default: createdAt
+        - name: sortOrder
+          in: query
+          description: Sort direction
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+        - name: search
+          in: query
+          description: Search in customer name/email
+          schema:
+            type: string
+        - name: startDate
+          in: query
+          description: Filter from date
+          schema:
+            type: string
+            format: date-time
+        - name: endDate
+          in: query
+          description: Filter to date
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Quotations retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  quotations:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Quotation'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+
+    post:
+      tags:
+        - Quotations
+      summary: Create Quotation
+      description: Create new quotation manually (without OCR)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                customer:
+                  $ref: '#/components/schemas/Customer'
+                lineItems:
+                  type: array
+                  items:
+                    $ref: '#/components/schemas/LineItem'
+                currency:
+                  type: string
+                  pattern: ^[A-Z]{3}$
+                  default: INR
+                notes:
+                  type: string
+                  maxLength: 2000
+      responses:
+        '201':
+          description: Quotation created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quotation'
+
+  /quotations/stats:
+    get:
+      tags:
+        - Quotations
+      summary: Get Quotation Statistics
+      description: Get quotation statistics and analytics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Statistics retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                  drafts:
+                    type: integer
+                  finalized:
+                    type: integer
+                  totalValue:
+                    type: number
+                  averageValue:
+                    type: number
+                  recentActivity:
+                    type: object
+
+  /quotations/{id}:
+    get:
+      tags:
+        - Quotations
+      summary: Get Quotation
+      description: Get single quotation by ID
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Quotation ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quotation retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quotation'
+
+    patch:
+      tags:
+        - Quotations
+      summary: Update Quotation
+      description: Update quotation details (customer, notes, currency). Only DRAFT quotations can be updated.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Quotation ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                customer:
+                  $ref: '#/components/schemas/Customer'
+                currency:
+                  type: string
+                  pattern: ^[A-Z]{3}$
+                notes:
+                  type: string
+                  maxLength: 2000
+      responses:
+        '200':
+          description: Quotation updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quotation'
+        '409':
+          description: Cannot update finalized quotation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      tags:
+        - Quotations
+      summary: Delete Quotation
+      description: Delete quotation (soft delete). Only DRAFT quotations can be deleted.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Quotation ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quotation deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Quotation deleted successfully
+
+  /quotations/{id}/finalize:
+    post:
+      tags:
+        - Quotations
+      summary: Finalize Quotation
+      description: Convert draft quotation to final status. Only DRAFT quotations with at least one line item can be finalized.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Quotation ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Quotation finalized successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quotation'
+
+  /quotations/{id}/items:
+    post:
+      tags:
+        - Quotations
+      summary: Add Line Item
+      description: Add new line item to quotation. Only DRAFT quotations can be modified.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Quotation ID
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LineItem'
+      responses:
+        '200':
+          description: Line item added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quotation'
+
+  /quotations/{id}/items/{itemIndex}:
+    patch:
+      tags:
+        - Quotations
+      summary: Update Line Item
+      description: Update existing line item. Only DRAFT quotations can be modified.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Quotation ID
+          schema:
+            type: string
+        - name: itemIndex
+          in: path
+          required: true
+          description: Line item index (0-based)
+          schema:
+            type: integer
+            minimum: 0
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LineItem'
+      responses:
+        '200':
+          description: Line item updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quotation'
+
+    delete:
+      tags:
+        - Quotations
+      summary: Remove Line Item
+      description: Remove line item from quotation. Only DRAFT quotations can be modified.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Quotation ID
+          schema:
+            type: string
+        - name: itemIndex
+          in: path
+          required: true
+          description: Line item index (0-based)
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        '200':
+          description: Line item removed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quotation'
