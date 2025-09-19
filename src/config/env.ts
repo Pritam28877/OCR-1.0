@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { config as loadDotenv } from 'dotenv';
+
+// Load environment variables from .env file
+loadDotenv();
 
 const envSchema = z.object({
   // Server Configuration
@@ -6,12 +10,12 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
 
   // Database
-  MONGODB_URI: z.string().url().default('mongodb://localhost:27017/quote_ai'),
+  MONGODB_URI: z.string().min(1, 'MongoDB URI is required').default('mongodb://localhost:27017/quote_ai'),
 
-  // Authentication
-  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters long'),
-  ADMIN_EMAIL: z.string().email('ADMIN_EMAIL must be a valid email address'),
-  ADMIN_PASSWORD: z.string().min(8, 'ADMIN_PASSWORD must be at least 8 characters long'),
+  // Authentication (optional for development)
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters long').default('development_jwt_secret_change_in_production_min_32_chars'),
+  ADMIN_EMAIL: z.string().email('ADMIN_EMAIL must be a valid email address').default('admin@example.com'),
+  ADMIN_PASSWORD: z.string().min(8, 'ADMIN_PASSWORD must be at least 8 characters long').default('admin123'),
 
   // File Storage
   UPLOAD_DIR: z.string().default('./uploads'),

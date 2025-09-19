@@ -25,6 +25,7 @@ const productSchema = new Schema<IProduct>(
         },
         message: 'SKU must be 2-20 characters long and contain only uppercase letters, numbers, hyphens, and underscores'
       },
+      unique: true,
       sparse: true // Allows multiple null values but ensures uniqueness for non-null values
     },
     name: {
@@ -108,7 +109,6 @@ const productSchema = new Schema<IProduct>(
 );
 
 // Indexes
-productSchema.index({ sku: 1 }, { unique: true, sparse: true });
 productSchema.index({ name: 'text' });
 productSchema.index({ isActive: 1 });
 productSchema.index({ name: 1, isActive: 1 });
